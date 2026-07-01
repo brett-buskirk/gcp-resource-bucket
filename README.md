@@ -1,17 +1,54 @@
-# GCP Resource Bucket #
+# GCP Resource Bucket
 
-This Terraform project creates a GCP bucket and pushes a local PDF file up for temporary sharing. Anyone on the internet can then download the file with the appropriate link.
+**A small Terraform project that provisions a Google Cloud Storage bucket and publishes a file to it for temporary public download.**
 
-## Requirements ##
+Point it at a local file (a PDF, by default), run `terraform apply`, and it creates the bucket, uploads the object, and returns a public link anyone can download from. `terraform destroy` cleans it all up.
 
-This project makes uses of a JSON credentials file that is downloaded from the GCP project being used after making a service account. For obvious reasons, this file is not stored in version control.
+> ⚠️ **This bucket is public by design.** The uploaded object is granted `roles/storage.objectViewer` for `allUsers`, so anyone with the link can fetch it. Use it for deliberate, temporary public sharing — never for anything sensitive.
 
-This project requires the use of a `terraform.tfvars` file. This file contains several variables for configuring the bucket. Likewise, this file is not commited to version control. Below are the variables used in this file:
+## What it creates
 
+- A `google_storage_bucket` — US multi-region, `force_destroy` enabled for clean teardown.
+- A public-read IAM binding (`allUsers` → `objectViewer`).
+- A `google_storage_bucket_object` uploaded from a local path.
+- **Output:** `resource_link` — the object's download URL.
+
+## Stack
+
+Terraform · Google Cloud Storage
+
+## Prerequisites
+
+- A GCP project and a **service-account JSON key** (kept out of version control).
+- Local `terraform`.
+
+## Usage
+
+Create a gitignored `terraform.tfvars`:
+
+```hcl
+project          = "<gcp-project-id>"
+credentials_file = "<path-to-service-account.json>"
+resource_name    = "<object-name-in-bucket>"
+resource_path    = "<local-path-to-file>"
+bucket_name      = "<globally-unique-bucket-name>"
+# region / zone default to us-central1 / us-central1-c
 ```
-  project          = <name_of_project>
-  credentials_file = <path_to_JSON_credentials_file>
-  resource_name    = <name_of_resource>
-  resource_path    = <path_to_resource>
-  bucket_name      = <name_of_bucket>
+
+Then:
+
+```bash
+terraform init
+terraform plan
+terraform apply          # prints resource_link
 ```
+
+## Teardown
+
+```bash
+terraform destroy        # force_destroy removes the bucket and its contents
+```
+
+---
+
+Built by [Brett Buskirk](https://brett-buskirk.dev).
